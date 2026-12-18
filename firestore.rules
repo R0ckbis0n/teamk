@@ -6,7 +6,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function members() {
-      return {'m1': 'teamkcapzzang@gmail.com', 'm2': 'teamkcapzzang@gmail.com', 'm3': 'teamkcapzzang@gmail.com'};
+      return {'m1': 'team.k.capzzang@gmail.com', 'm2': 'team.k.capzzang@gmail.com', 'm3': 'team.k.capzzang@gmail.com'};
     }
     function signedIn() { return request.auth != null; }
     function isMember() {
