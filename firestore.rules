@@ -1,0 +1,66 @@
+rules_version = '2';
+// 팀케이 탈출 일지 보안 규칙
+// members() 안의 이메일: m1 연진, m2 영서, m3 현진. 지금은 셋이 같은 계정을 써요.
+// index.html 맨 위 MEMBER_EMAILS 와 똑같이 적어야 해요. (소문자로)
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function members() {
+      return {'m1': 'teamkcapzzang@gmail.com', 'm2': 'teamkcapzzang@gmail.com', 'm3': 'teamkcapzzang@gmail.com'};
+    }
+    function signedIn() { return request.auth != null; }
+    function isMember() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in members().values();
+    }
+
+    // 기록, 매장 테마 수: 누구나 보기, 팀원만 쓰기
+    match /records/{id} {
+      allow read: if true;
+      allow write: if isMember();
+    }
+    match /stores/{id} {
+      allow read: if true;
+      allow write: if isMember();
+    }
+
+    // 사진, 포스터: 누구나 보기, 팀원만 올리기·지우기
+    match /images/{id} {
+      allow read: if true;
+      allow create: if isMember()
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 950000;
+      allow delete: if isMember();
+    }
+
+    // 한줄평
+    match /comments/{id} {
+      allow read: if true;
+      allow delete: if isMember();
+
+      // 팀원 칸: 그 칸 주인 이메일로 로그인한 사람만
+      allow create, update: if isMember()
+        && request.resource.data.member is string
+        && request.resource.data.member in members()
+        && members()[request.resource.data.member] == request.auth.token.email.lower()
+        && id == request.resource.data.recordId + '__' + request.resource.data.member
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 100;
+
+      // 예전 사이트에서 기록을 옮겨 올 때만 쓰는 예외(팀원만)
+      allow create: if isMember() && request.resource.data.imported == true;
+
+      // 게스트: 가입 없이(익명 로그인) 새 한줄평만, 이름 20자·내용 100자까지
+      allow create: if signedIn()
+        && !('member' in request.resource.data)
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 20
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 100
+        && exists(/databases/$(database)/documents/records/$(request.resource.data.recordId));
+    }
+  }
+}
